@@ -25,8 +25,36 @@ struct OutgoingNotification {
     var app: ForwardedApp
     var title: String
     var body: String
+    var sourceName: String? = nil
     var popup = true
     var created = Date()
+
+    var displayName: String {
+        let source = sourceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return source.isEmpty ? app.displayName : source
+    }
+}
+
+enum AlertLevel: Int, CaseIterable, Identifiable {
+    case off = 0, quiet = 1, alert = 2
+
+    var id: Int { rawValue }
+    var label: String {
+        switch self {
+        case .off: return "Desligado"
+        case .quiet: return "Silencioso"
+        case .alert: return "Alertar"
+        }
+    }
+}
+
+enum AlertPreferences {
+    static func level(for app: ForwardedApp, defaults: UserDefaults = .standard) -> AlertLevel {
+        guard app != .test else { return .alert }
+        let key = "alerts.\(app.rawValue)"
+        guard defaults.object(forKey: key) != nil else { return .alert }
+        return AlertLevel(rawValue: defaults.integer(forKey: key)) ?? .alert
+    }
 }
 
 /// Owns the CoreBluetooth connection and speaks Samsung's SAP protocol to the Galaxy Fit3.
@@ -240,11 +268,11 @@ final class BandManager: NSObject, ObservableObject {
         }
         let sequence = nextSequence()
         let packet = NotificationCodec.newNotification(
-            sequence: sequence, title: n.title, text: n.body, appName: n.app.displayName,
+            sequence: sequence, title: n.title, text: n.body, appName: n.displayName,
             packageName: n.app.packageName, when: n.created, appId: n.app.appId,
             popup: n.popup, category: n.app.category)
         send(service: SapService.notifications, packet)
-        let label = "\(n.app.displayName): \(n.title)"
+        let label = "\(n.displayName): \(n.title)"
         var done = false
         ackHandlers[sequence] = { [weak self] ack in
             done = true
@@ -806,3 +834,4 @@ extension BandManager: CBPeripheralDelegate {
         if !writeBusy { pump() }
     }
 }
+

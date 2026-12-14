@@ -39,15 +39,23 @@ struct SendToBandIntent: AppIntent {
     @Parameter(title: "App", default: .messages)
     var app: BandAppKind
 
+    @Parameter(title: "Source App", default: "")
+    var sourceName: String
+
     static var parameterSummary: some ParameterSummary {
-        Summary("Send \(\.$title) and \(\.$message) to band as \(\.$app)")
+        Summary("Send \(\.$title) and \(\.$message) from \(\.$sourceName) to band as \(\.$app)")
     }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let notification = OutgoingNotification(app: app.forwardedApp,
-                                                title: title.isEmpty ? app.forwardedApp.displayName : title,
-                                                body: message)
+        let forwardedApp = app.forwardedApp
+        let level = AlertPreferences.level(for: forwardedApp)
+        guard level != .off else { return .result(value: "Disabled in Fit3 Bridge") }
+        let notification = OutgoingNotification(app: forwardedApp,
+                                                title: title.isEmpty ? forwardedApp.displayName : title,
+                                                body: message,
+                                                sourceName: sourceName,
+                                                popup: level == .alert)
         Logbook.shared.add("Shortcut: \(app.rawValue) – \(title)")
         let result = await BandManager.shared.deliver(notification)
         return .result(value: result)
@@ -62,3 +70,4 @@ struct Fit3BridgeShortcuts: AppShortcutsProvider {
                     systemImageName: "applewatch.radiowaves.left.and.right")
     }
 }
+
