@@ -18,10 +18,10 @@ Not affiliated with Samsung.
 | Incoming call **ringing** (Samsung call service) + missed call | ✅ verified on the real band |
 | Time / language sync, battery | ✅ |
 | Native iOS app (background connection, call alerts, Shortcuts SMS action) | ✅ installed and verified on the original owner's phone; new installations need their own signing |
-| Gmail (via iCloud forward + Mail automation) | ⏭ next |
+| Gmail and other apps (iOS 27 notification automation → Shortcuts action) | 🧪 implemented in app, needs iPhone test and Shortcut setup |
 | Steps / heart rate / sleep → Apple Health | ⏭ later |
 | Installing new watch faces | 🔬 research (needs Bluetooth Classic, which iOS apps can't use) |
-| WhatsApp messages | ❌ not possible on iOS without extra hardware |
+| WhatsApp messages | 🧪 iOS 27 notification automation may forward them; needs iPhone test |
 
 ## Layout
 
@@ -104,6 +104,20 @@ If the app won't open right after installing, trust the certificate again (step 
 4. Status should go *Handshaking → Setting up → Connected*. Tap **Send test notification**.
 5. If anything fails: Protocol log → share icon → send the log file.
 
+## Automatic alerts and watch faces
+
+The app's **Priority of alerts** section lets you set Messages, Mail and Other apps to Alert,
+Quiet or Off. In Shortcuts, the **Send to Galaxy Fit3** action accepts a title, message,
+category and source app name. On iOS 27 or newer, create a notification automation for each
+app you want to forward (for example Gmail or WhatsApp) and pass its notification title and
+body to that action. On older iOS versions, use the Messages automation for SMS/iMessage.
+The app cannot create or authorize these personal automations on your behalf. Test with a
+real incoming notification on the iPhone; the in-app test button only checks the band link.
+
+**Watch faces** lists the faces already on the band and lets you select one. Installing a new
+face is not available in this iOS app: the known Fit3 transfer path uses Bluetooth Classic
+RFCOMM. Do not send a face binary through the BLE notification channel.
+
 ## Regenerating the project
 
 ```
@@ -111,3 +125,4 @@ brew install xcodegen
 cd ~/projects/Fit3Bridge && xcodegen generate
 cd Fit3Kit && swift run Fit3KitChecks
 ```
+
