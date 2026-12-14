@@ -17,7 +17,7 @@ Not affiliated with Samsung.
 | Notifications (test, SMS/Gmail samples) | ✅ verified on the real band |
 | Incoming call **ringing** (Samsung call service) + missed call | ✅ verified on the real band |
 | Time / language sync, battery | ✅ |
-| Native iOS app (background connection, call alerts, Shortcuts SMS action) | ✅ builds in CI – ⏳ not yet installed on the phone |
+| Native iOS app (background connection, call alerts, Shortcuts SMS action) | ✅ installed and verified on the original owner's phone; new installations need their own signing |
 | Gmail (via iCloud forward + Mail automation) | ⏭ next |
 | Steps / heart rate / sleep → Apple Health | ⏭ later |
 | Installing new watch faces | 🔬 research (needs Bluetooth Classic, which iOS apps can't use) |
@@ -41,14 +41,30 @@ project.yml         XcodeGen spec → `xcodegen generate` creates Fit3Bridge.xco
 scripts/reinstall.sh  build + install onto a connected iPhone (weekly refresh)
 ```
 
-## Install without a Mac/Xcode (recommended)
+## Build on GitHub and install from Windows with AltStore Classic
 
-1. **Cloud build:** every push to `main` runs `.github/workflows/build.yml` on GitHub's macOS runners and
-   publishes `Fit3Bridge.ipa` as the **latest** release (`https://github.com/<you>/Fit3Bridge/releases/tag/latest`).
-2. **SideStore** (free) installs and signs the IPA on the iPhone with your free Apple ID and refreshes it
-   every 7 days on the phone itself. One-time setup needs *any* computer (Windows/Linux/Mac, e.g. a friend's)
-   to create the pairing file – see https://docs.sidestore.io. After that no computer is needed.
-3. In SideStore: **My Apps → +** → pick the downloaded `Fit3Bridge.ipa`.
+The GitHub Actions macOS runner compiles an **unsigned** IPA. AltStore Classic signs it with **your** Apple ID
+when you install it. The `DEVELOPMENT_TEAM` in `project.yml` belongs to the original owner's Xcode setup;
+AltStore does not use that value. If this is a copy of someone else's repository, publish it to a repository
+you control before triggering the workflow. Do not enter an Apple password in GitHub Actions.
+
+1. Push the project to your GitHub repository. Open **Actions → Build iOS app → Run workflow** (or push to
+   `main`). Wait for a successful run. Download `Fit3Bridge.ipa` from **Releases → Latest build**. If this is
+   the original repository, its release is at
+   https://github.com/GokulArumugam/Fit3Bridge/releases/tag/latest. The run's `Fit3Bridge-ipa` artifact is
+   another way to retrieve the same IPA.
+2. On Windows, install [iTunes and iCloud from Apple, not Microsoft Store](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows),
+   then [AltServer for Windows](https://altstore.io/). Launch AltServer as administrator. Connect and unlock
+   the iPhone by USB, tap **Trust**, open iTunes and enable **Wi-Fi sync**. In the AltServer tray icon choose
+   **Install AltStore** and select the iPhone. Use your own Apple ID for signing.
+3. On the iPhone, trust the Apple ID under **Settings → General → VPN & Device Management** and enable
+   **Settings → Privacy & Security → Developer Mode**. Open AltStore Classic. Transfer `Fit3Bridge.ipa` to
+   the iPhone (for example with iCloud Drive), then use **My Apps → +** to select it.
+4. Keep AltServer running on the same Wi-Fi network as the iPhone, or connect by USB, and refresh the apps
+   in AltStore before their **7-day** expiry. A newly built IPA still needs to be installed through AltStore.
+
+AltStore Classic uses one of the limited free-account app slots for Fit3Bridge. If an older copy was installed
+with Xcode or another Apple ID, iOS may treat the AltStore-signed app as a different installation.
 
 **Quick protocol test, no install at all:** `web/` is published to GitHub Pages by `pages.yml`.
 Open `https://<you>.github.io/Fit3Bridge/` in the free **Bluefy** browser on the iPhone →
