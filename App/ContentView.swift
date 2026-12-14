@@ -180,7 +180,7 @@ struct WatchFacesView: View {
 
     var body: some View {
         List {
-            Section("Instalados no Fit3") {
+            Section {
                 if band.facesLoading && band.faces.isEmpty {
                     HStack { ProgressView(); Text("Carregando…").foregroundStyle(.secondary) }
                 } else if band.faces.isEmpty {
@@ -204,6 +204,8 @@ struct WatchFacesView: View {
                     }
                     .disabled(!face.selectable)
                 }
+            } header: {
+                Text("Instalados no Fit3")
             } footer: {
                 Text("Toque em um mostrador para usá-lo. Novos mostradores exigem uma transferência "
                      + "Bluetooth Classic que ainda não está disponível neste app para iPhone.")
