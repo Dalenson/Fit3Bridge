@@ -3,6 +3,11 @@
 Context for any coding agent (or human) picking up this repo. Read this file fully, then
 `docs/STATUS.md` (where we are + next steps) and `docs/PROTOCOL.md` (how the band talks).
 
+The owner profile below describes the upstream author, not the owner of the Dalenson fork.
+For the fork, use the Dalenson section in `docs/STATUS.md` and the current user's requests.
+In particular, iOS 27 added Shortcuts notification automations, so older claims here that
+other-app notifications are categorically impossible are outdated.
+
 ## What this project is
 
 **Fit3 Bridge** — an unofficial iPhone companion app for the **Samsung Galaxy Fit3 (SM-R390)** band.
@@ -90,3 +95,4 @@ phone + band** (2026-10-17, STATUS timeline #7) — notifications, incoming-call
 reconnect and battery/time sync all work on-device. P0 is done; next up: **SMS forwarding automation**
 (Shortcuts → "Send to Galaxy Fit3", implemented but not yet verified on device) and **Gmail**
 (iCloud-forward + Mail automation). Refresh the phone build every ~7 days with `scripts/reinstall.sh`.
+
