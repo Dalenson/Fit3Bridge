@@ -6,6 +6,9 @@ struct ContentView: View {
     @State private var callsEnabled = CallMonitor.shared.enabled
     @State private var missedCalls = CallMonitor.shared.notifyMissed
     @State private var keepAlive = KeepAlive.shared.enabled
+    @AppStorage("alerts.messages") private var messagesLevel = AlertLevel.alert.rawValue
+    @AppStorage("alerts.mail") private var mailLevel = AlertLevel.alert.rawValue
+    @AppStorage("alerts.other") private var otherLevel = AlertLevel.alert.rawValue
 
     var body: some View {
         NavigationStack {
@@ -13,8 +16,9 @@ struct ContentView: View {
                 statusSection
                 if band.hasSavedBand { actionsSection }
                 alertsSection
+                notificationSection
                 Section("Help & debugging") {
-                    NavigationLink("Set up SMS forwarding (Shortcuts)") { ShortcutsHelpView() }
+                    NavigationLink("Configurar avisos automáticos (Atalhos)") { ShortcutsHelpView() }
                     NavigationLink("Protocol log") { LogView() }
                 }
             }
@@ -58,7 +62,7 @@ struct ContentView: View {
                 .disabled(!band.isReady)
             Button("Test call alert (rings 10 s)") { band.sendTestCall() }
                 .disabled(!band.isReady)
-            NavigationLink("Watch faces") { WatchFacesView() }
+            NavigationLink("Mostradores do relógio") { WatchFacesView() }
                 .disabled(!band.isReady)
             Button("Sync time") { band.syncTime() }
                 .disabled(!band.isReady)
@@ -84,6 +88,27 @@ struct ContentView: View {
             Text("iOS pauses apps in the background, so call alerts only work reliably with "
                  + "\"Keep running in background\" on. It plays inaudible silence and uses a little extra battery. "
                  + "iOS does not let apps see the caller's name.")
+        }
+    }
+
+    private var notificationSection: some View {
+        Section {
+            alertPicker("SMS / iMessage", selection: $messagesLevel)
+            alertPicker("E-mail", selection: $mailLevel)
+            alertPicker("Outros apps", selection: $otherLevel)
+        } header: {
+            Text("Prioridade dos avisos")
+        } footer: {
+            Text("Alertar mostra o aviso no relógio; Silencioso envia sem alerta; Desligado ignora. "
+                 + "Configure no app Atalhos quais notificações chegam ao Fit3Bridge.")
+        }
+    }
+
+    private func alertPicker(_ title: String, selection: Binding<Int>) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(AlertLevel.allCases) { level in
+                Text(level.label).tag(level.rawValue)
+            }
         }
     }
 
@@ -155,9 +180,12 @@ struct WatchFacesView: View {
 
     var body: some View {
         List {
-            Section {
+            Section("Instalados no Fit3") {
                 if band.facesLoading && band.faces.isEmpty {
-                    HStack { ProgressView(); Text("Loading…").foregroundStyle(.secondary) }
+                    HStack { ProgressView(); Text("Carregando…").foregroundStyle(.secondary) }
+                } else if band.faces.isEmpty {
+                    Text("Nenhum mostrador recebido. Toque em Atualizar para tentar novamente.")
+                        .foregroundStyle(.secondary)
                 }
                 ForEach(band.faces) { face in
                     Button {
@@ -166,21 +194,26 @@ struct WatchFacesView: View {
                         HStack {
                             Image(systemName: face.current ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(face.current ? .green : .secondary)
-                            Text(face.label)
+                            VStack(alignment: .leading) {
+                                Text(face.label)
+                                if face.current { Text("Em uso").font(.caption).foregroundStyle(.green) }
+                            }
                             Spacer()
-                            Text("style \(face.sampler)").font(.caption).foregroundStyle(.secondary)
+                            Text("estilo \(face.sampler)").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .disabled(!face.selectable)
                 }
             } footer: {
-                Text("Only faces already on the band can be selected. Installing new faces needs a Bluetooth mode iOS apps can't use.")
+                Text("Toque em um mostrador para usá-lo. Novos mostradores exigem uma transferência "
+                     + "Bluetooth Classic que ainda não está disponível neste app para iPhone.")
             }
             if !band.lastResult.isEmpty {
                 Text(band.lastResult).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .navigationTitle("Watch faces")
+        .navigationTitle("Mostradores")
+        .toolbar { Button("Atualizar") { band.loadWatchFaces() } }
         .refreshable { band.loadWatchFaces() }
         .onAppear { band.loadWatchFaces() }
     }
@@ -210,21 +243,20 @@ struct LogView: View {
 struct ShortcutsHelpView: View {
     var body: some View {
         List {
-            Section("SMS / iMessage → band") {
-                step(1, "Open the Shortcuts app → Automation → + → Message.")
-                step(2, "Leave Sender and Message Contains empty (= every message). Choose \"Run Immediately\" and turn off \"Notify When Run\". Tap Next.")
-                step(3, "New Blank Automation → Add Action → search \"Send to Galaxy Fit3\".")
-                step(4, "Title: tap it → Select Variable → Shortcut Input → change it to Sender.")
-                step(5, "Message: Shortcut Input → Content. App: Messages. Tap Done.")
+            Section("iOS 27 ou mais recente: qualquer app escolhido") {
+                step(1, "No app Atalhos, crie um atalho com a ação ‘Send to Galaxy Fit3’.")
+                step(2, "No atalho, configure uma automação do tipo Notificação e escolha o app, por exemplo Gmail.")
+                step(3, "Use o título e o texto da Notificação como Title e Message. Em App, escolha Mail para e-mail, Messages para mensagens ou Other para os demais.")
+                step(4, "Em Source App, escreva o nome que deve aparecer no relógio. Ative a execução automática, sem pedir confirmação.")
             }
-            Section("Gmail → band") {
-                Text("iOS only runs email automations for Apple's Mail app, not Gmail. "
-                     + "We'll set this up in the next step (forward Gmail to an iCloud address that Apple Mail pushes instantly).")
-                    .font(.callout)
+            Section("iOS 17–26: SMS / iMessage") {
+                step(1, "Atalhos → Automação → + → Mensagem.")
+                step(2, "Configure para executar imediatamente. Crie uma automação em branco e adicione ‘Send to Galaxy Fit3’.")
+                step(3, "Em Title, use Remetente da Entrada do Atalho; em Message, use Conteúdo. Em App, escolha Messages.")
             }
-            Section("Test it") {
-                Text("Ask someone to text you, or send yourself an iMessage from another device. "
-                     + "Check the Protocol log if nothing shows up.")
+            Section("Teste") {
+                Text("Receba uma notificação real do app escolhido. Se não aparecer no relógio, "
+                     + "confira a prioridade nesta tela e o Registro do protocolo.")
                     .font(.callout)
             }
         }
@@ -238,3 +270,4 @@ struct ShortcutsHelpView: View {
         }
     }
 }
+
