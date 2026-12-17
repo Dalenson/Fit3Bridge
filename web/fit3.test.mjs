@@ -56,5 +56,12 @@ const mc = P.missedCallPacket({ name: "", number: "123", whenMillis: 1 });
 check(P.hex(mc) === "860304000303313233060100000000000000", "missed call " + P.hex(mc));
 check(P.parseCallFromBand([0x05]).action === "reject" && P.parseCallFromBand([0x01]).action === "silence", "band call actions");
 check(P.callContactPacket({ name: "x".repeat(300) }).length < 260, "name truncated to 127 bytes");
+check(P.hex(P.healthControlReply(P.fromHex("a202e00100e12104"))) ===
+  "e206d002d100d23be76a00d3c0295c00e00100e12104", "health GM capability");
+check(P.hex(P.healthCheckStatusRequest(7)) === "0101e00700", "health status request");
+check(P.hex(P.healthControlReply(P.fromHex("8202e004000a"))) === "4202e0040004020101", "health sync ack");
+const wearable = P.healthControlReply(P.fromHex("a001e00700"));
+check(wearable[0] === 0xe0 && wearable[1] === 13 && wearable[2] === 0xe0 &&
+  wearable[3] === 7 && wearable.length > 500, "health wearable capability");
 console.log(`${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

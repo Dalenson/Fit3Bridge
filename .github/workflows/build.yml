@@ -23,7 +23,9 @@ jobs:
         run: xcodebuild -version
 
       - name: Protocol checks
-        run: cd Fit3Kit && swift run Fit3KitChecks
+        run: |
+          cd Fit3Kit && swift run Fit3KitChecks
+          cd .. && node web/fit3.test.mjs
 
       - name: Generate Xcode project
         run: |
@@ -50,6 +52,10 @@ jobs:
           echo "--- bundle contents"; ls "$APP"
           plutil -p "$APP/Info.plist" | grep -iE 'background|bluetooth|audio|MinimumOS' -A3
           test -d "$APP/Metadata.appintents"
+          # Embed a replaceable entitlement template so AltStore can request
+          # HealthKit when it signs the app with the user's Apple ID.
+          codesign --force --sign - --entitlements App/Fit3Bridge.entitlements "$APP"
+          codesign -d --entitlements :- "$APP" | grep -q com.apple.developer.healthkit
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Fit3Bridge.app Payload/
           zip -qry Fit3Bridge.ipa Payload

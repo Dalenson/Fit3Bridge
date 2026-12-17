@@ -19,7 +19,7 @@ Not affiliated with Samsung.
 | Time / language sync, battery | ✅ |
 | Native iOS app (background connection, call alerts, Shortcuts SMS action) | ✅ installed and verified on the original owner's phone; new installations need their own signing |
 | Gmail and other apps (iOS 27 notification automation → Shortcuts action) | 🧪 implemented in app, needs iPhone test and Shortcut setup |
-| Steps / heart rate / sleep → Apple Health | ⏭ later |
+| Steps / heart rate / oxygen / sleep → Apple Health | 🧪 experimental; needs real-band and signing tests |
 | Installing new watch faces | 🔬 research (needs Bluetooth Classic, which iOS apps can't use) |
 | WhatsApp messages | 🧪 iOS 27 notification automation may forward them; needs iPhone test |
 
@@ -105,6 +105,11 @@ If the app won't open right after installing, trust the certificate again (step 
 5. If anything fails: Protocol log → share icon → send the log file.
 
 ## Automatic alerts and watch faces
+
+The **Saúde** section shows measurements received from the band. Export to Apple Health is
+optional and requires HealthKit permission; AltStore must preserve the HealthKit entitlement
+when it signs the IPA. Step and calorie totals can be partial. Test this on the target iPhone
+before relying on the data.
 
 The app's **Priority of alerts** section lets you set Messages, Mail and Other apps to Alert,
 Quiet or Off. In Shortcuts, the **Send to Galaxy Fit3** action accepts a title, message,

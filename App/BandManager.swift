@@ -408,6 +408,7 @@ final class BandManager: NSObject, ObservableObject {
     }
 
     private func connect(_ p: CBPeripheral) {
+        guard p.state == .disconnected else { return }
         peripheral = p
         p.delegate = self
         phase = .connecting
@@ -531,8 +532,14 @@ final class BandManager: NSObject, ObservableObject {
                 let gen = generation
                 after(0.4, gen) { $0.loadWatchFaces() }
             }
+        case SapService.health:
+            let result = HealthCodec.handle(message)
+            log.add(result.status)
+            HealthBridge.shared.receive(result.samples)
+            HealthBridge.shared.receive(result.intervals)
+            if let reply = result.reply { send(service: SapService.health, reply) }
         default:
-            break // Health, weather, media etc. come later.
+            break // Weather, media etc. come later.
         }
     }
 
@@ -610,6 +617,8 @@ final class BandManager: NSObject, ObservableObject {
         phase = .ready
         send(service: SapService.settings, SettingsCodec.languagePacket(localeId: currentLocaleId()))
         send(service: SapService.call, CallCodec.enableNotification(true)) // as the official plugin does on connect
+        send(service: SapService.health, HealthCodec.mobileCapabilityRequest)
+        send(service: SapService.health, HealthCodec.checkStatusRequest(sequence: 1))
         let gen = generation
         after(0.3, gen) { $0.requestBattery() }
         flushOutbox()

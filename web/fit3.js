@@ -15,6 +15,48 @@ export const deviceStatusRequest = [0x02, 0x01, 0x00];
 export const userAgreementRequest = [0x84, 0x01, 0x01];
 export const batteryRequest = [0x02];
 export const iconCapabilityRequest = [0x0d];
+export const healthMobileCapabilityRequest = [0x34];
+export const healthCheckStatusRequest = (sequence) => [1, 1, 0xe0, sequence & 255, (sequence >>> 8) & 255];
+
+export function healthWearableCapabilityResponse(sequence) {
+  const strings = [
+    [0xc0, "com.samsung.android.app.shealth.RESPONSE_CAPABILITY"], [0xc1, "shealth"], [0xc2, "wearable"],
+    [0xae, '{"pedometer":4}'],
+    [0xaf, '{"wearable_messaging":true,"compression":true,"wm_chunk_size":10000,"sync_duration":30,"blob_compression":true}'],
+    [0xb1, '{"common_sync":"com.samsung.android.app.shealth.wearable.syncmanager"}'],
+    [0xb3, '{"pedometer_sync":{"support_wearable_all_step":true},"goal_support":{"pedometer":1,"floor":1,"water":0},"daily_activity":{"support":false},"dashboard_config_sync":{"version":1000,"is_support":true}}'],
+    [0xac, '{"os":"android","os_version":"16","country_iso":"","one_ui_version":-1}'],
+    [0xc3, '{"message_version":5.18,"message_support":true,"message_compression":true,"message_compression_format":"gzip","message_size":10000}'],
+    [0xad, '{"support":false,"target_list":"settings.band.manage_exercises"}'],
+  ];
+  const parameters = [
+    [0xe0, sequence & 255, (sequence >>> 8) & 255], [0xa1, 4, 0x51],
+    [0xa2, 0x3b, 0xe7, 0x6a, 0],
+    ...strings.map(([id, value]) => {
+      const bytes = Array.from(new TextEncoder().encode(value));
+      if (bytes.length > 255) throw new Error("Health capability value too long");
+      return [id, bytes.length, ...bytes];
+    }),
+  ];
+  return [0xe0, parameters.length, ...parameters.flat()];
+}
+
+export function healthControlReply(message) {
+  const id = message[0] & 63;
+  if (id === 32 && message.length >= 5 && message[2] === 0xe0)
+    return healthWearableCapabilityResponse(message[3] | (message[4] << 8));
+  if (id === 34 && message.length === 8 && message[0] === 0xa2 && message[1] === 2 &&
+      message[2] === 0xe0 && message[5] === 0xe1) {
+    return [0xe2, 6, 0xd0, 2, 0xd1, 0, 0xd2, 0x3b, 0xe7, 0x6a, 0,
+      0xd3, 0xc0, 0x29, 0x5c, 0, 0xe0, message[3], message[4], 0xe1, message[6], message[7]];
+  }
+  if (message[0] === 1) return [0x41];
+  if (message[0] === 0x82 && message.length >= 5 && message[2] === 0xe0)
+    return [0x42, 2, 0xe0, message[3], message[4], 4, 2, 1, 1];
+  if (message[0] === 3 && message.length >= 4 && message[1] === 0xe0)
+    return [0x43, 0xe0, message[2], message[3], 4, 2, 1, 1];
+  return null;
+}
 
 export const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 export const fromHex = (s) => s.match(/../g).map((x) => parseInt(x, 16));
