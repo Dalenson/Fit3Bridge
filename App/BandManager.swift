@@ -535,8 +535,10 @@ final class BandManager: NSObject, ObservableObject {
         case SapService.health:
             let result = HealthCodec.handle(message)
             log.add(result.status)
-            HealthBridge.shared.receive(result.samples)
-            HealthBridge.shared.receive(result.intervals)
+            Task { @MainActor in
+                HealthBridge.shared.receive(result.samples)
+                HealthBridge.shared.receive(result.intervals)
+            }
             if let reply = result.reply { send(service: SapService.health, reply) }
         default:
             break // Weather, media etc. come later.
