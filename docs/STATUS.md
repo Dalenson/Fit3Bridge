@@ -18,7 +18,8 @@ Updated 2026-12-17. This file records project progress without device or account
 - A Shortcuts action sends messages to the band. It supports a source-app
   label and Alert / Quiet / Off controls for Messages, Mail, and Other apps.
 - Selection among watch faces already installed on the band.
-- Experimental Health capability exchange, step intervals and vital record parsing.
+- Experimental Health capability exchange, on-demand `REQUEST_DATA`, large-data
+  chunk reception, step intervals and vital record parsing.
 - An opt-in Apple Health export for steps, active calories, walking distance, heart rate,
   oxygen saturation, and sleep. It requires the HealthKit entitlement when signing.
 - On iOS 27 or newer, a Shortcuts notification automation can trigger the
@@ -44,6 +45,9 @@ Updated 2026-12-17. This file records project progress without device or account
 - Health parsing has not been verified on this user's band. The dashboard's step and
   calorie totals are partial and reset when the app restarts. Sleep stages and full
   historical sync are not supported yet. Media controls are still research work.
+- The first iPad install showed zero measurements. The revised request sequence is
+  awaiting device testing. AltStore signing on that iPad omitted the HealthKit
+  entitlement, so Apple Health export failed despite the entitlement in the CI IPA.
 - Calls from the band cannot be declined by this iOS app; its call observer
   does not provide the caller's name.
 - A free Apple ID requires refreshing AltStore-installed apps about every

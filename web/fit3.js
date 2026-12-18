@@ -17,6 +17,13 @@ export const batteryRequest = [0x02];
 export const iconCapabilityRequest = [0x0d];
 export const healthMobileCapabilityRequest = [0x34];
 export const healthCheckStatusRequest = (sequence) => [1, 1, 0xe0, sequence & 255, (sequence >>> 8) & 255];
+export function healthRequestData(sequence, nowMillis) {
+  const end = Math.max(0, Math.min(0xffffffff, Math.floor(nowMillis / 1000) - 631152000));
+  const le32 = (n) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  return [3, 0xe0, sequence & 255, (sequence >>> 8) & 255,
+    5, 25, 1, 0, 2, 0, 0, 3, 4, 51,
+    4, 0, 0, 0, 0, 5, 0, 0, 0, 0, 6, ...le32(end), 7, 1];
+}
 
 export function healthWearableCapabilityResponse(sequence) {
   const strings = [
@@ -56,6 +63,28 @@ export function healthControlReply(message) {
   if (message[0] === 3 && message.length >= 4 && message[1] === 0xe0)
     return [0x43, 0xe0, message[2], message[3], 4, 2, 1, 1];
   return null;
+}
+
+export class HealthLargeDataReceiver {
+  constructor() { this.reset(); }
+  reset() { this.bytes = []; this.nextChunk = 0; }
+  accept(message) {
+    if (!message.length || (message[0] & 63) !== 63) return null;
+    const ack = (count, accepted) => ({ payload: null, reply: [62, accepted ? 9 : 8,
+      count & 255, (count >>> 8) & 255, (count >>> 16) & 255, (count >>> 24) & 255] });
+    if (message.length < 6) { this.reset(); return ack(0, false); }
+    const flag = message[1] & 3;
+    const number = (message[2] | message[3] << 8 | message[4] << 16 | message[5] << 24) >>> 0;
+    if (flag === 0 && number === 0) this.reset();
+    if (flag > 2 || (flag === 0) !== (number === 0) || number !== this.nextChunk ||
+        this.nextChunk >= 256 || this.bytes.length + message.length - 6 > 1048576) {
+      this.reset(); return ack(number, false);
+    }
+    this.bytes.push(...message.slice(6)); this.nextChunk++;
+    if (flag !== 2) return { payload: null, reply: null };
+    const payload = this.bytes; const reply = ack(this.nextChunk, true).reply;
+    this.reset(); return { payload, reply };
+  }
 }
 
 export const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");

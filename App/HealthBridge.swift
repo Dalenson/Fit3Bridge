@@ -37,8 +37,11 @@ final class HealthBridge: ObservableObject {
                 guard let self else { return }
                 self.enabled = ok
                 self.defaults.set(ok, forKey: "health.exportEnabled")
+                let reason = error?.localizedDescription ?? "Permissão do Apple Saúde não concedida"
                 self.message = ok ? "Exportação ativada" :
-                    (error?.localizedDescription ?? "Permissão do Apple Saúde não concedida")
+                    (reason.contains("com.apple.developer.healthkit")
+                     ? "A assinatura do AltStore não incluiu acesso ao Apple Saúde. Os dados podem aparecer aqui no Fit3Bridge."
+                     : reason)
             }
         }
     }

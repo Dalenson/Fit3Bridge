@@ -96,6 +96,9 @@ struct ContentView: View {
 
     private var healthSection: some View {
         Section {
+            Button("Atualizar dados do Fit3") { band.requestHealthSnapshot() }
+                .disabled(!band.isReady)
+            Text(band.healthStatus).font(.footnote).foregroundStyle(.secondary)
             LabeledContent("Passos hoje", value: "\(health.todaySteps) (parcial)")
             LabeledContent("Calorias ativas", value: String(format: "%.0f kcal (parcial)", health.todayCalories))
             metric("Frequência cardíaca", kind: .heartRate, suffix: "bpm")

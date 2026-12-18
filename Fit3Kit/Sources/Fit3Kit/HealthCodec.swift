@@ -30,6 +30,16 @@ public enum HealthCodec {
         [0x01, 0x01, 0xe0, UInt8(sequence & 0xff), UInt8(sequence >> 8)]
     }
 
+    /// Ask the watch for records. The timestamp is seconds since 1990-01-01.
+    /// A zero cursor requests a complete exchange without inventing phone totals.
+    public static func requestData(sequence: UInt16, now: Date) -> [UInt8] {
+        let endSeconds = max(0, min(Double(UInt32.max), now.timeIntervalSince1970 - 631_152_000))
+        return [3] + SAMessage.shortParam(0xe0, Int(sequence))
+            + [5, 25, 1, 0, 2, 0, 0, 3, 4, 51]
+            + SAMessage.intParam(4, 0) + SAMessage.intParam(5, 0)
+            + [6] + SAMessage.le(UInt32(endSeconds)) + [7, 1]
+    }
+
     public static func handle(_ message: [UInt8], now: Date = Date()) -> Incoming {
         guard let header = SAMessage.parseHeader(message) else {
             return Incoming(reply: nil, samples: [], intervals: [], status: "Invalid Health message")

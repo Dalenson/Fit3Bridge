@@ -132,6 +132,12 @@ check(CallCodec.parseBandAction([0x05]) == .reject && CallCodec.parseBandAction(
 let gm = HealthCodec.handle(h("a202e00100e12104"))
 check(gm.reply?.hex == "e206d002d100d23be76a00d3c0295c00e00100e12104", "GM capability sequence/version")
 check(HealthCodec.checkStatusRequest(sequence: 7) == h("0101e00700"), "Health status request")
+let healthDataRequest = HealthCodec.requestData(sequence: 10_001,
+    now: Date(timeIntervalSince1970: 631_152_000 + 1_234_567))
+check(healthDataRequest.count == 31 && Array(healthDataRequest.prefix(14)) ==
+      [3, 0xe0, 0x11, 0x27, 5, 25, 1, 0, 2, 0, 0, 3, 4, 51] &&
+      Array(healthDataRequest[25...28]) == SAMessage.le(UInt32(1_234_567)),
+      "Health request matches stock DeviceInfo vector")
 let wearable = HealthCodec.handle(h("a001e00700"))
 check(wearable.reply?.first == 0xe0 && wearable.reply?[1] == 13 &&
       Array(wearable.reply?[2...4] ?? []) == [0xe0, 7, 0] && (wearable.reply?.count ?? 0) > 500,
@@ -164,6 +170,13 @@ for id in [5, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23] {
 }
 check(HealthCodec.parseStepIntervals(stepMessage, now: healthNow).first?.steps == 42, "step interval")
 check(HealthCodec.parseStepIntervals(Array(stepMessage.dropLast()), now: healthNow).isEmpty, "truncated steps rejected")
+let healthChunks = HealthLargeDataReceiver()
+check(healthChunks.accept([63, 0, 0, 0, 0, 0, 1, 2])?.payload == nil, "first health chunk")
+let completedHealth = healthChunks.accept([63, 2, 1, 0, 0, 0, 3])
+check(completedHealth?.payload == [1, 2, 3] && completedHealth?.reply == [62, 9, 2, 0, 0, 0],
+      "complete health chunks and receipt")
+check(healthChunks.accept([63, 2, 2, 0, 0, 0])?.reply == [62, 8, 2, 0, 0, 0],
+      "out-of-order health chunk rejected")
 
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

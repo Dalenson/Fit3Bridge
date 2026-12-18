@@ -163,9 +163,12 @@ Entry: `18 <nFields>` then fields: 4=id, 8/29=style, 11=current, 5/6/7/17/19 = l
 
 ## Health (service 10) — experimental
 
-The app sends the mobile capability and check-status requests after setup. It replies to the
+The app sends the mobile capability request after setup. It replies to the
 band's GM (`0xA2`) and wearable (`0xA0`) capability requests. Sync requests (`0x82`) receive
-a sequence-aware success response. The decoder accepts complete type-7 step intervals and
+a sequence-aware success response. After wearable capability, the app sends a 31-byte
+`REQUEST_DATA` with a zero sync cursor. Health large-data chunks (id 63) are reassembled
+and acknowledged separately from the inner sync message. AZA3 rejects `CHECK_STATUS`, so
+it must not be sent during connection setup. The decoder accepts complete type-7 step intervals and
 length-prefixed heart-rate (10), sleep (16), stress (19), and oxygen (112) records. Unknown
 fields and truncated records are rejected. `HealthBridge` can export these measurements to
 Apple Health after explicit authorization; stress stays inside the app. Step totals shown in
