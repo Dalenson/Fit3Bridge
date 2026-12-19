@@ -147,6 +147,12 @@ let healthStart = UInt32(healthNow.timeIntervalSince1970 - 631_152_000 - 120)
 let healthEnd = healthStart + 60
 let vitalRecord: [UInt8] = [1] + SAMessage.le(healthStart) + [2] + SAMessage.le(healthEnd) + [32, 72]
 let vitalMessage: [UInt8] = [0x82, 2, 0xe0, 4, 0, 10, 0] + SAMessage.le(UInt32(vitalRecord.count)) + vitalRecord
+var mixedVitals = vitalMessage
+mixedVitals[6] = 1
+mixedVitals.replaceSubrange(12..<16, with: SAMessage.le(healthStart - 259200))
+mixedVitals.replaceSubrange(17..<21, with: SAMessage.le(healthEnd - 259200))
+mixedVitals += Array(vitalMessage.dropFirst(6))
+check(HealthCodec.parseVitals(mixedVitals, now: healthNow).count == 1, "keep recent vital after old record")
 let vital = HealthCodec.handle(vitalMessage, now: healthNow)
 check(vital.samples.count == 1 && vital.samples.first?.value == 72, "heart rate record")
 check(vital.reply == h("4202e0040004020101"), "sequence-aware Health sync acknowledgement")
@@ -168,6 +174,11 @@ for id in [5, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23] {
         stepMessage += SAMessage.le(value)
     }
 }
+var mixedSteps = stepMessage
+mixedSteps[6] = 1
+mixedSteps.replaceSubrange(13..<17, with: SAMessage.le(healthStart - 259200))
+mixedSteps += Array(stepMessage.dropFirst(6))
+check(HealthCodec.parseStepIntervals(mixedSteps, now: healthNow).count == 1, "keep recent steps after old record")
 check(HealthCodec.parseStepIntervals(stepMessage, now: healthNow).first?.steps == 42, "step interval")
 check(HealthCodec.parseStepIntervals(Array(stepMessage.dropLast()), now: healthNow).isEmpty, "truncated steps rejected")
 let healthChunks = HealthLargeDataReceiver()

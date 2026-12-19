@@ -138,9 +138,11 @@ public enum HealthCodec {
             let start = Date(timeIntervalSince1970: TimeInterval(time) + 631_152_000)
             guard calories.isFinite, (0...10_000).contains(calories),
                   distance.isFinite, (0...100_000).contains(distance),
-                  start <= now.addingTimeInterval(300), start >= now.addingTimeInterval(-48 * 3600) else { return [] }
-            result.append(StepInterval(start: start, steps: Int(count), calories: calories,
+                  start <= now.addingTimeInterval(300) else { return [] }
+            if start >= now.addingTimeInterval(-48 * 3600) {
+                result.append(StepInterval(start: start, steps: Int(count), calories: calories,
                                        distanceMeters: distance))
+            }
             if more == 0 { return cursor == message.count ? result : [] }
         }
         return []
@@ -162,7 +164,7 @@ public enum HealthCodec {
             let end = cursor + Int(length)
             guard end <= message.count,
                   let sample = parseRecord(message, from: cursor, to: end, kind: kind, now: now) else { return [] }
-            result.append(sample)
+            if sample.end >= now.addingTimeInterval(-48 * 3600) { result.append(sample) }
             cursor = end
             if more == 0 { return cursor == message.count ? result : [] }
         }
@@ -191,8 +193,7 @@ public enum HealthCodec {
             return Date(timeIntervalSince1970: TimeInterval(value) + 631_152_000)
         }
         guard let start = time(1), let end = time(2) ?? time(1),
-              end >= start, end <= now.addingTimeInterval(300),
-              end >= now.addingTimeInterval(-48 * 3600) else { return nil }
+              end >= start, end <= now.addingTimeInterval(300) else { return nil }
         let field: Int
         let range: ClosedRange<Int>
         switch kind {

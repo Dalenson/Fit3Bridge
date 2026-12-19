@@ -100,6 +100,10 @@ struct ContentView: View {
                 .disabled(!band.isReady)
             Text(band.healthStatus).font(.footnote).foregroundStyle(.secondary)
             Text(band.healthTrace).font(.caption).textSelection(.enabled)
+            if !band.syncSummary.isEmpty {
+                Text(band.syncSummary).font(.caption.monospacedDigit()).textSelection(.enabled)
+                ShareLink(item: band.syncSummary) { Label("Compartilhar resumo técnico", systemImage: "square.and.arrow.up") }
+            }
             if health.hasStepsToday {
                 LabeledContent("Passos hoje", value: "\(health.todaySteps) (parcial)")
             LabeledContent("Calorias ativas", value: String(format: "%.0f kcal (parcial)", health.todayCalories))
@@ -124,7 +128,7 @@ struct ContentView: View {
             if !health.message.isEmpty { Text(health.message).font(.footnote).foregroundStyle(.secondary) }
             }
         } header: {
-            Text("Saúde · teste 0.2.1")
+            Text("Saúde · teste 0.2.2")
         } footer: {
             Text("As medições chegam quando o Fit3 envia uma sincronização. Os passos e calorias "
                  + "mostrados podem ser parciais. A exportação é opcional; passos, calorias, "

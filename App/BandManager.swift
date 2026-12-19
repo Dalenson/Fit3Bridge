@@ -106,6 +106,10 @@ final class BandManager: NSObject, ObservableObject {
     private var notificationsReady = false
     private var assumedSession = false
     @Published private(set) var healthTrace = "Sem pacotes de saúde"
+    @Published private(set) var syncSummary = ""
+    private var syncTypes: [UInt8: Int] = [:]
+    private var syncSizes: [UInt8: Int] = [:]
+    private var decodedCount = 0
     private var healthPackets = 0
     private var healthWaiting = false
     private var healthCapabilityReady = false
@@ -248,7 +252,7 @@ final class BandManager: NSObject, ObservableObject {
                 me.healthRequestAt = nil
                 if me.healthStatus == "Solicitando dados ao Fit3…" ||
                    me.healthStatus == "Pedido respondido; aguardando medições" {
-                    me.healthStatus = "Fit3 não enviou medições; veja o Registro do protocolo"
+                    me.healthStatus = me.syncSummary.isEmpty ? "Sem resposta com medições" : "Nenhuma nova medição reconhecida. Veja o resumo."
                 }
             }
         } else {
@@ -468,6 +472,10 @@ final class BandManager: NSObject, ObservableObject {
         notificationsReady = false
         assumedSession = false
         healthWaiting = false
+        syncSummary = ""
+        syncTypes.removeAll()
+        syncSizes.removeAll()
+        decodedCount = 0
         healthPackets = 0
         healthTrace = "Sem pacotes de saúde"
         healthCapabilityReady = false
@@ -590,6 +598,16 @@ final class BandManager: NSObject, ObservableObject {
             }
             let payload = large?.payload ?? message
             let result = HealthCodec.handle(payload)
+            if payload.count >= 6, payload[0] == 0x82, payload[2] == 0xe0 {
+                let key = payload[5]
+                syncTypes[key, default: 0] += 1
+                syncSizes[key] = max(syncSizes[key] ?? 0, payload.count)
+                decodedCount += result.samples.count + result.intervals.count
+                let lines = syncTypes.keys.sorted().map { id in
+                    "Tipo \(id) · \(syncTypes[id] ?? 0) pacotes · máx. \(syncSizes[id] ?? 0) B"
+                }
+                syncSummary = "Registros lidos: \(decodedCount)\n" + lines.joined(separator: "\n")
+            }
             healthTrace = "#\(healthPackets) · \(payload.count) bytes · \(result.status)"
             log.add(result.status)
             let header = SAMessage.parseHeader(payload)
