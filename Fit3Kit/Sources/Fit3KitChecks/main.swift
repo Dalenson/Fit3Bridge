@@ -128,5 +128,55 @@ check(CallCodec.state(.ringing) == [3, 1] && CallCodec.enableNotification() == [
 check(CallCodec.missedCallPacket(name: "", number: "123", when: Date(timeIntervalSince1970: 0.001)).hex == "860304000303313233060100000000000000", "missed call")
 check(CallCodec.parseBandAction([0x05]) == .reject && CallCodec.parseBandAction([0x41]) == nil, "band call action")
 
+// --- Health (service 10) -----------------------------------------------------
+let gm = HealthCodec.handle(h("a202e00100e12104"))
+check(gm.reply?.hex == "e206d002d100d23be76a00d3c0295c00e00100e12104", "GM capability sequence/version")
+check(HealthCodec.checkStatusRequest(sequence: 7) == h("0101e00700"), "Health status request")
+let healthDataRequest = HealthCodec.requestData(sequence: 10_001,
+    now: Date(timeIntervalSince1970: 631_152_000 + 1_234_567))
+check(healthDataRequest.count == 31 && Array(healthDataRequest.prefix(14)) ==
+      [3, 0xe0, 0x11, 0x27, 5, 25, 1, 0, 2, 0, 0, 3, 4, 51] &&
+      Array(healthDataRequest[25...28]) == SAMessage.le(UInt32(1_234_567)),
+      "Health request matches stock DeviceInfo vector")
+let wearable = HealthCodec.handle(h("a001e00700"))
+check(wearable.reply?.first == 0xe0 && wearable.reply?[1] == 13 &&
+      Array(wearable.reply?[2...4] ?? []) == [0xe0, 7, 0] && (wearable.reply?.count ?? 0) > 500,
+      "wearable Health capability")
+let healthNow = Date(timeIntervalSince1970: 1_800_000_000)
+let healthStart = UInt32(healthNow.timeIntervalSince1970 - 631_152_000 - 120)
+let healthEnd = healthStart + 60
+let vitalRecord: [UInt8] = [1] + SAMessage.le(healthStart) + [2] + SAMessage.le(healthEnd) + [32, 72]
+let vitalMessage: [UInt8] = [0x82, 2, 0xe0, 4, 0, 10, 0] + SAMessage.le(UInt32(vitalRecord.count)) + vitalRecord
+let vital = HealthCodec.handle(vitalMessage, now: healthNow)
+check(vital.samples.count == 1 && vital.samples.first?.value == 72, "heart rate record")
+check(vital.reply == h("4202e0040004020101"), "sequence-aware Health sync acknowledgement")
+check(HealthCodec.parseVitals(Array(vitalMessage.dropLast()), now: healthNow).isEmpty, "truncated vital rejected")
+var stepMessage: [UInt8] = [0x82, 2, 0xe0, 5, 0, 7, 0]
+for id in [5, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23] {
+    stepMessage.append(UInt8(id))
+    if id == 23 { stepMessage.append(0) }
+    else {
+        let value: UInt32
+        switch id {
+        case 1: value = healthStart
+        case 16: value = 42
+        case 17: value = Float(25).bitPattern
+        case 19: value = Float(1.5).bitPattern
+        case 21: value = 42
+        default: value = 0
+        }
+        stepMessage += SAMessage.le(value)
+    }
+}
+check(HealthCodec.parseStepIntervals(stepMessage, now: healthNow).first?.steps == 42, "step interval")
+check(HealthCodec.parseStepIntervals(Array(stepMessage.dropLast()), now: healthNow).isEmpty, "truncated steps rejected")
+let healthChunks = HealthLargeDataReceiver()
+check(healthChunks.accept([63, 0, 0, 0, 0, 0, 1, 2])?.payload == nil, "first health chunk")
+let completedHealth = healthChunks.accept([63, 2, 1, 0, 0, 0, 3])
+check(completedHealth?.payload == [1, 2, 3] && completedHealth?.reply == [62, 9, 2, 0, 0, 0],
+      "complete health chunks and receipt")
+check(healthChunks.accept([63, 2, 2, 0, 0, 0])?.reply == [62, 8, 2, 0, 0, 0],
+      "out-of-order health chunk rejected")
+
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

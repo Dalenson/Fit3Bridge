@@ -1,4 +1,5 @@
 import SwiftUI
+import Fit3Kit
 
 struct ContentView: View {
     @EnvironmentObject var band: BandManager
@@ -6,6 +7,7 @@ struct ContentView: View {
     @State private var callsEnabled = CallMonitor.shared.enabled
     @State private var missedCalls = CallMonitor.shared.notifyMissed
     @State private var keepAlive = KeepAlive.shared.enabled
+    @ObservedObject private var health = HealthBridge.shared
     @AppStorage("alerts.messages") private var messagesLevel = AlertLevel.alert.rawValue
     @AppStorage("alerts.mail") private var mailLevel = AlertLevel.alert.rawValue
     @AppStorage("alerts.other") private var otherLevel = AlertLevel.alert.rawValue
@@ -15,6 +17,7 @@ struct ContentView: View {
             List {
                 statusSection
                 if band.hasSavedBand { actionsSection }
+                healthSection
                 alertsSection
                 notificationSection
                 Section("Help & debugging") {
@@ -89,6 +92,50 @@ struct ContentView: View {
                  + "\"Keep running in background\" on. It plays inaudible silence and uses a little extra battery. "
                  + "iOS does not let apps see the caller's name.")
         }
+    }
+
+    private var healthSection: some View {
+        Section {
+            Button("Importar da Fit3 para este iPad") { band.requestHealthSnapshot() }
+                .disabled(!band.isReady)
+            Text(band.healthStatus).font(.footnote).foregroundStyle(.secondary)
+            Text(band.healthTrace).font(.caption).textSelection(.enabled)
+            if health.hasStepsToday {
+                LabeledContent("Passos hoje", value: "\(health.todaySteps) (parcial)")
+            LabeledContent("Calorias ativas", value: String(format: "%.0f kcal (parcial)", health.todayCalories))
+            } else {
+                Text("Ainda sem registros de passos e calorias de hoje.")
+            }
+            metric("Frequência cardíaca", kind: .heartRate, suffix: "bpm")
+            metric("Oxigênio", kind: .oxygen, suffix: "%")
+            metric("Estresse", kind: .stress, suffix: "/100")
+            if let sample = health.latest[HealthCodec.Sample.Kind.sleep.rawValue] {
+                LabeledContent("Sono", value: "\(Int(sample.end.timeIntervalSince(sample.start) / 60)) min")
+            } else {
+                LabeledContent("Sono", value: "Aguardando dados")
+            }
+            DisclosureGroup("Exportar para Apple Saúde (opcional)") {
+                Text("Requer assinatura com HealthKit. Se o AltStore remover essa permissão, use a importação local acima.").font(.footnote)
+            if health.enabled {
+                Button("Pausar exportação para Apple Saúde") { health.disable() }
+            } else {
+                Button("Ativar exportação para Apple Saúde") { health.enable() }
+            }
+            if !health.message.isEmpty { Text(health.message).font(.footnote).foregroundStyle(.secondary) }
+            }
+        } header: {
+            Text("Saúde · teste 0.2.1")
+        } footer: {
+            Text("As medições chegam quando o Fit3 envia uma sincronização. Os passos e calorias "
+                 + "mostrados podem ser parciais. A exportação é opcional; passos, calorias, "
+                 + "frequência cardíaca, oxigênio e sono são enviados ao Apple Saúde. "
+                 + "O índice de estresse aparece apenas aqui.")
+        }
+    }
+
+    private func metric(_ title: String, kind: HealthCodec.Sample.Kind, suffix: String) -> some View {
+        let sample = health.latest[kind.rawValue]
+        return LabeledContent(title, value: sample?.value.map { "\($0)\(suffix)" } ?? "Aguardando dados")
     }
 
     private var notificationSection: some View {
@@ -251,7 +298,7 @@ struct ShortcutsHelpView: View {
                 step(3, "Use o título e o texto da Notificação como Title e Message. Em App, escolha Mail para e-mail, Messages para mensagens ou Other para os demais.")
                 step(4, "Em Source App, escreva o nome que deve aparecer no relógio. Ative a execução automática, sem pedir confirmação.")
             }
-            Section("iOS 17–26: SMS / iMessage") {
+            Section("iOS 18–26: SMS / iMessage") {
                 step(1, "Atalhos → Automação → + → Mensagem.")
                 step(2, "Configure para executar imediatamente. Crie uma automação em branco e adicione ‘Send to Galaxy Fit3’.")
                 step(3, "Em Title, use Remetente da Entrada do Atalho; em Message, use Conteúdo. Em App, escolha Messages.")

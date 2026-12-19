@@ -56,5 +56,23 @@ const mc = P.missedCallPacket({ name: "", number: "123", whenMillis: 1 });
 check(P.hex(mc) === "860304000303313233060100000000000000", "missed call " + P.hex(mc));
 check(P.parseCallFromBand([0x05]).action === "reject" && P.parseCallFromBand([0x01]).action === "silence", "band call actions");
 check(P.callContactPacket({ name: "x".repeat(300) }).length < 260, "name truncated to 127 bytes");
+check(P.hex(P.healthControlReply(P.fromHex("a202e00100e12104"))) ===
+  "e206d002d100d23be76a00d3c0295c00e00100e12104", "health GM capability");
+check(P.hex(P.healthCheckStatusRequest(7)) === "0101e00700", "health status request");
+const requestData = P.healthRequestData(10001, (631152000 + 1234567) * 1000);
+check(requestData.length === 31 && P.hex(requestData.slice(0, 14)) ===
+  "03e0112705190100020000030433" && P.hex(requestData.slice(25, 29)) === "87d61200",
+  "health request stock DeviceInfo vector");
+const healthChunks = new P.HealthLargeDataReceiver();
+check(healthChunks.accept([63, 0, 0, 0, 0, 0, 1, 2]).payload === null, "first health chunk");
+const completeHealth = healthChunks.accept([63, 2, 1, 0, 0, 0, 3]);
+check(P.hex(completeHealth.payload) === "010203" && P.hex(completeHealth.reply) === "3e0902000000",
+  "complete health chunks and receipt");
+check(P.hex(healthChunks.accept([63, 2, 2, 0, 0, 0]).reply) === "3e0802000000",
+  "out-of-order health chunk rejected");
+check(P.hex(P.healthControlReply(P.fromHex("8202e004000a"))) === "4202e0040004020101", "health sync ack");
+const wearable = P.healthControlReply(P.fromHex("a001e00700"));
+check(wearable[0] === 0xe0 && wearable[1] === 13 && wearable[2] === 0xe0 &&
+  wearable[3] === 7 && wearable.length > 500, "health wearable capability");
 console.log(`${ok} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
