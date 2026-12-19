@@ -105,6 +105,9 @@ final class BandManager: NSObject, ObservableObject {
     private var gotSapReply = false
     private var notificationsReady = false
     private var assumedSession = false
+    @Published private(set) var healthTrace = "Sem pacotes de saúde"
+    private var healthPackets = 0
+    private var healthWaiting = false
     private var healthCapabilityReady = false
     private var healthSequence: UInt16 = 0
     private var healthRequestAt: Date?
@@ -234,7 +237,7 @@ final class BandManager: NSObject, ObservableObject {
             return
         }
         if healthCapabilityReady {
-            if let at = healthRequestAt, Date().timeIntervalSince(at) < 20 { return }
+            if let at = healthRequestAt, Date().timeIntervalSince(at) < 25 { return }
             healthSequence = healthSequence == UInt16.max ? 1 : healthSequence + 1
             healthRequestAt = Date()
             healthStatus = "Solicitando dados ao Fit3…"
@@ -249,6 +252,13 @@ final class BandManager: NSObject, ObservableObject {
                 }
             }
         } else {
+            guard !healthWaiting else { return }
+            healthWaiting = true
+            after(8, generation) { me in
+                guard me.healthWaiting else { return }
+                me.healthWaiting = false
+                me.healthStatus = "Sem resposta de saúde. Toque em Importar para tentar novamente."
+            }
             healthStatus = "Negociando sincronização com o Fit3…"
             send(service: SapService.health, HealthCodec.mobileCapabilityRequest)
         }
@@ -457,6 +467,9 @@ final class BandManager: NSObject, ObservableObject {
         gotSapReply = false
         notificationsReady = false
         assumedSession = false
+        healthWaiting = false
+        healthPackets = 0
+        healthTrace = "Sem pacotes de saúde"
         healthCapabilityReady = false
         healthRequestAt = nil
         healthStatus = "Aguardando sincronização"
@@ -568,6 +581,8 @@ final class BandManager: NSObject, ObservableObject {
                 after(0.4, gen) { $0.loadWatchFaces() }
             }
         case SapService.health:
+            healthPackets += 1
+            healthTrace = "Pacote #\(healthPackets) · fragmento de \(message.count) bytes"
             let large = healthLargeData.accept(message)
             if let large, large.payload == nil {
                 if let reply = large.reply { send(service: SapService.health, reply) }
@@ -575,16 +590,19 @@ final class BandManager: NSObject, ObservableObject {
             }
             let payload = large?.payload ?? message
             let result = HealthCodec.handle(payload)
+            healthTrace = "#\(healthPackets) · \(payload.count) bytes · \(result.status)"
             log.add(result.status)
             let header = SAMessage.parseHeader(payload)
             if !result.samples.isEmpty || !result.intervals.isEmpty {
                 healthStatus = "Medições recebidas do Fit3"
                 healthRequestAt = nil
             } else if payload.first == 0xa0, result.reply != nil {
+                healthWaiting = false
                 healthCapabilityReady = true
                 healthStatus = "Capacidade Health aceita"
             } else if payload.first == 0xa2, result.reply != nil {
-                healthStatus = "Handshake Health aceito"
+                healthWaiting = false
+                healthStatus = "Fit3 respondeu. Aguardando capacidades…"
             } else if header?.id == 3, header?.type == SAMessage.typeResponse {
                 healthStatus = "Pedido respondido; aguardando medições"
             }
@@ -599,7 +617,13 @@ final class BandManager: NSObject, ObservableObject {
                 after(0.25, gen) { $0.requestHealthSnapshot() }
             } else if payload.first == 0xa2, result.reply != nil {
                 let gen = generation
-                after(0.65, gen) { $0.requestHealthSnapshot() }
+                after(2, gen) { me in
+                    guard !me.healthCapabilityReady else { return }
+                    // Some sessions may only deliver GM capability. Try one read.
+                    me.healthCapabilityReady = true
+                    me.log.add("Health: GM-only read attempt")
+                    me.requestHealthSnapshot()
+                }
             }
         default:
             break // Weather, media etc. come later.
@@ -680,8 +704,7 @@ final class BandManager: NSObject, ObservableObject {
         phase = .ready
         send(service: SapService.settings, SettingsCodec.languagePacket(localeId: currentLocaleId()))
         send(service: SapService.call, CallCodec.enableNotification(true)) // as the official plugin does on connect
-        send(service: SapService.health, HealthCodec.mobileCapabilityRequest)
-        healthStatus = "Negociando sincronização com o Fit3…"
+        requestHealthSnapshot()
         let gen = generation
         after(0.3, gen) { $0.requestBattery() }
         flushOutbox()

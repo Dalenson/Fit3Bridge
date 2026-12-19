@@ -9,6 +9,7 @@ final class HealthBridge: ObservableObject {
     static let shared = HealthBridge()
 
     @Published private(set) var latest: [Int: HealthCodec.Sample] = [:]
+    @Published private(set) var hasStepsToday = false
     @Published private(set) var todaySteps = 0
     @Published private(set) var todayCalories = 0.0
     @Published private(set) var message = ""
@@ -74,6 +75,7 @@ final class HealthBridge: ObservableObject {
             stepBins[minute] = interval
             if enabled { save(interval) }
         }
+        hasStepsToday = !stepBins.isEmpty
         todaySteps = stepBins.values.reduce(0) { $0 + $1.steps }
         todayCalories = stepBins.values.reduce(0) { $0 + $1.calories }
     }

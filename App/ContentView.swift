@@ -96,11 +96,16 @@ struct ContentView: View {
 
     private var healthSection: some View {
         Section {
-            Button("Atualizar dados do Fit3") { band.requestHealthSnapshot() }
+            Button("Importar da Fit3 para este iPad") { band.requestHealthSnapshot() }
                 .disabled(!band.isReady)
             Text(band.healthStatus).font(.footnote).foregroundStyle(.secondary)
-            LabeledContent("Passos hoje", value: "\(health.todaySteps) (parcial)")
+            Text(band.healthTrace).font(.caption).textSelection(.enabled)
+            if health.hasStepsToday {
+                LabeledContent("Passos hoje", value: "\(health.todaySteps) (parcial)")
             LabeledContent("Calorias ativas", value: String(format: "%.0f kcal (parcial)", health.todayCalories))
+            } else {
+                Text("Ainda sem registros de passos e calorias de hoje.")
+            }
             metric("Frequência cardíaca", kind: .heartRate, suffix: "bpm")
             metric("Oxigênio", kind: .oxygen, suffix: "%")
             metric("Estresse", kind: .stress, suffix: "/100")
@@ -109,14 +114,17 @@ struct ContentView: View {
             } else {
                 LabeledContent("Sono", value: "Aguardando dados")
             }
+            DisclosureGroup("Exportar para Apple Saúde (opcional)") {
+                Text("Requer assinatura com HealthKit. Se o AltStore remover essa permissão, use a importação local acima.").font(.footnote)
             if health.enabled {
                 Button("Pausar exportação para Apple Saúde") { health.disable() }
             } else {
                 Button("Ativar exportação para Apple Saúde") { health.enable() }
             }
             if !health.message.isEmpty { Text(health.message).font(.footnote).foregroundStyle(.secondary) }
+            }
         } header: {
-            Text("Saúde")
+            Text("Saúde · teste 0.2.1")
         } footer: {
             Text("As medições chegam quando o Fit3 envia uma sincronização. Os passos e calorias "
                  + "mostrados podem ser parciais. A exportação é opcional; passos, calorias, "
