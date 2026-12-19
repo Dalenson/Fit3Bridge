@@ -161,6 +161,19 @@ Entry: `18 <nFields>` then fields: 4=id, 8/29=style, 11=current, 5/6/7/17/19 = l
 (UUID `db764ac8-4b08-7f25-aafe-59d03c27bae3`) coordinated via service 30. iOS can't open RFCOMM → open research item
 (see STATUS P4). Face `.bin` files ship inside the plugin APK: `assets/watchface/SM_R390/<name>/<name>.bin`.
 
-## Health (service 10) — not implemented yet
-Band starts with a GM capability request; must be answered before data requests work. See Fit3-App
-`Fit3HealthCodec.kt`, `Fit3HealthLargeDataReceiver.kt`, `Fit3HealthAcceptance.kt`, `Fit3PedometerBackSync.kt`.
+## Health (service 10) — experimental
+
+The app sends the mobile capability request after setup. It replies to the
+band's GM (`0xA2`) and wearable (`0xA0`) capability requests. Sync requests (`0x82`) receive
+a sequence-aware success response. After wearable capability, the app sends a 31-byte
+`REQUEST_DATA` with a zero sync cursor. Health large-data chunks (id 63) are reassembled
+and acknowledged separately from the inner sync message. AZA3 rejects `CHECK_STATUS`, so
+it must not be sent during connection setup. The decoder accepts complete type-7 step intervals and
+length-prefixed heart-rate (10), sleep (16), stress (19), and oxygen (112) records. Unknown
+fields and truncated records are rejected. `HealthBridge` can export these measurements to
+Apple Health after explicit authorization; stress stays inside the app. Step totals shown in
+the app cover only received intervals for the current day and may be partial. Sleep stages,
+historical day summaries, and phone-to-band Health records are not decoded yet.
+
+Reference: Fit3-App `Fit3HealthCodec.kt`, `Fit3VitalCodec.kt`, and
+`Fit3PedometerBackSync.kt`. Health behavior still needs testing on a real band and iPhone.
