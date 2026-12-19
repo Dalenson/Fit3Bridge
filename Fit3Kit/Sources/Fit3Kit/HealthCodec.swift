@@ -117,7 +117,7 @@ public enum HealthCodec {
         var cursor = 6
         var result: [StepInterval] = []
         let ids = [5, 1, 2, 3, 16, 17, 18, 19, 20, 21, 22, 23]
-        for _ in 0..<128 {
+        for _ in 0..<8192 {
             guard cursor < message.count else { return [] }
             let more = message[cursor]; cursor += 1
             guard more <= 1 else { return [] }
@@ -143,7 +143,12 @@ public enum HealthCodec {
                 result.append(StepInterval(start: start, steps: Int(count), calories: calories,
                                        distanceMeters: distance))
             }
-            if more == 0 { return cursor == message.count ? result : [] }
+            if more == 0 {
+                // Three-parameter sync frames can carry a separate 27-byte suffix.
+                // Only consume fully framed records. Never interpret the suffix as data.
+                let remaining = message.count - cursor
+                return remaining == 0 || (message[1] == 3 && remaining == 27) ? result : []
+            }
         }
         return []
     }
@@ -155,7 +160,7 @@ public enum HealthCodec {
               let kind = Sample.Kind(rawValue: Int(message[5])) else { return [] }
         var cursor = 6
         var result: [Sample] = []
-        for _ in 0..<128 {
+        for _ in 0..<8192 {
             guard cursor + 5 <= message.count else { return [] }
             let more = message[cursor]
             guard more <= 1, let length = uint32(message, cursor + 1), length > 0,
@@ -166,7 +171,12 @@ public enum HealthCodec {
                   let sample = parseRecord(message, from: cursor, to: end, kind: kind, now: now) else { return [] }
             if sample.end >= now.addingTimeInterval(-48 * 3600) { result.append(sample) }
             cursor = end
-            if more == 0 { return cursor == message.count ? result : [] }
+            if more == 0 {
+                // Three-parameter sync frames can carry a separate 27-byte suffix.
+                // Only consume fully framed records. Never interpret the suffix as data.
+                let remaining = message.count - cursor
+                return remaining == 0 || (message[1] == 3 && remaining == 27) ? result : []
+            }
         }
         return []
     }

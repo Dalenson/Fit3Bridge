@@ -191,3 +191,17 @@ check(healthChunks.accept([63, 2, 2, 0, 0, 0])?.reply == [62, 8, 2, 0, 0, 0],
 
 print("\(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
+
+var bulkSteps: [UInt8] = [0x82, 3, 0xe0, 1, 0, 7]
+for index in 0..<891 {
+    bulkSteps.append(index == 890 ? 0 : 1)
+    bulkSteps.append(contentsOf: stepMessage.dropFirst(7))
+}
+bulkSteps.append(contentsOf: Array(repeating: UInt8(0), count: 27))
+check(bulkSteps.count == 51711, "bulk frame size")
+check(HealthCodec.parseStepIntervals(bulkSteps, now: healthNow).count == 891, "read full step batch with opaque suffix")
+check(HealthCodec.parseStepIntervals(Array(bulkSteps.dropLast()), now: healthNow).isEmpty, "unexpected suffix rejected")
+var extendedVital = vitalMessage
+extendedVital[1] = 3
+extendedVital += Array(repeating: UInt8(0), count: 27)
+check(HealthCodec.parseVitals(extendedVital, now: healthNow).count == 1, "vital with suffix")

@@ -128,7 +128,7 @@ struct ContentView: View {
             if !health.message.isEmpty { Text(health.message).font(.footnote).foregroundStyle(.secondary) }
             }
         } header: {
-            Text("Saúde · teste 0.2.2")
+            Text("Saúde · teste 0.2.3")
         } footer: {
             Text("As medições chegam quando o Fit3 envia uma sincronização. Os passos e calorias "
                  + "mostrados podem ser parciais. A exportação é opcional; passos, calorias, "
